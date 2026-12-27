@@ -1,23 +1,24 @@
 require("love")
-helper = require("helper")
+require("helper")
 
-function love.load(): nil
+function love.load()
   love.window.setMode(SIZE, SIZE + 90)
   love.window.setTitle("Ludo")
   font, bigFont = love.graphics.newFont(18), love.graphics.newFont(40)
 end
 
-function love.update(dt)
+function love.update(dt: number)
   if state == "menu" or state == "over" then return end
   timer = timer + dt
 
   if state == "roll" and players[turn].bot and timer > 0.5 then
     roll()
   elseif state == "rolling" then
-    die = love.math.random(6)
+    die = math.floor(love.math.random(6))
     if timer > 0.4 then resolveRoll() end
   elseif state == "choose" and players[turn].bot and timer > 0.5 then
-    local best, bestScore = nil, -math.huge
+    local best: integer
+    local bestScore: number = -math.huge
     for _, i in ipairs(movable) do
       local s = score(turn, i)
       if s > bestScore then best, bestScore = i, s end
@@ -36,39 +37,27 @@ function love.update(dt)
   end
 end
 
--- local function star(x, y)
---   local pts = {}
---   for n = 0, 9 do
---     local a, r = -math.pi / 2 + n * math.pi / 5, n % 2 == 0 and 14 or 6
---     pts[#pts + 1] = x + math.cos(a) * r
---     pts[#pts + 1] = y + math.sin(a) * r
---   end
---   love.graphics.setColor(0.4, 0.4, 0.4)
---   love.graphics.polygon("line", pts)
--- end
-
+local function drawMenu()
+  love.graphics.setColor(1, 1, 1)
+  love.graphics.setFont(bigFont)
+  love.graphics.printf("LUDO", 0, 150, SIZE, "center")
+  love.graphics.setFont(font)
+  for n = 1, 5 do
+    local y = 180 + n * 70
+    love.graphics.setColor(COLORS[n])
+    love.graphics.rectangle("fill", 180, y, 240, 50, 10)
+    love.graphics.setColor(1, 1, 1)
+    local label = n == 5 and "Multi-players" or n .. (n == 1 and " player" or " players")
+    love.graphics.printf(label, 180, y + 14, 240, "center")
+  end
+end
 
 function love.draw()
   love.graphics.clear(0.12, 0.12, 0.14)
   love.graphics.setFont(font)
 
   if state == "menu" then
-    love.graphics.setColor(1, 1, 1)
-    love.graphics.setFont(bigFont)
-    love.graphics.printf("LUDO", 0, 150, SIZE, "center")
-    love.graphics.setFont(font)
-    for n = 1, 5 do
-      local y = 180 + n * 70
-      love.graphics.setColor(COLORS[n])
-      love.graphics.rectangle("fill", 180, y, 240, 50, 10)
-      love.graphics.setColor(1, 1, 1)
-      if n ~= 5 then
-        love.graphics.printf(n .. (n == 1 and " player" or " players"), 180, y + 14, 240, "center")
-      else
-        love.graphics.printf("Multi-players", 180, y + 14, 240, "center")
-      end
-    end
-    if state == "over" then drawWinScreen() end
+    drawMenu()
     return
   end
 
@@ -91,9 +80,10 @@ function love.draw()
     end
   end
 
-  helper.drawDie(20, SIZE + 15, 60, die)
+  drawDie(20, SIZE + 15, 60, die)
   love.graphics.setColor(COLORS[turn])
-  love.graphics.print(NAMES[turn] .. (players[turn].bot and " (Bot)" or " (Player " .. turn .. ")"), 100, SIZE + 20)
+  local who = players[turn].bot and " (Bot)" or " (Player " .. players[turn].num .. ")"
+  love.graphics.print(NAMES[turn] .. who, 100, SIZE + 20)
   love.graphics.setColor(1, 1, 1)
   local hint = ""
   if not players[turn].bot then
@@ -101,9 +91,11 @@ function love.draw()
     if state == "choose" then hint = "  -  pick a piece" end
   end
   love.graphics.print(message .. hint, 100, SIZE + 50)
+
+  if state == "over" then drawWinScreen() end
 end
 
-function love.mousepressed(x: number, y: number, button)
+function love.mousepressed(x: number, y: number, button: integer)
   if button ~= 1 then return end
   if state == "menu" then
     for n = 1, 4 do
@@ -111,7 +103,12 @@ function love.mousepressed(x: number, y: number, button)
       if x >= 180 and x <= 420 and y >= by and y <= by + 50 then newGame(n) end
     end
   elseif state == "over" then
-    state = "menu"
+    for _, b in ipairs(WIN_BUTTONS) do
+      if x >= b.x and x <= b.x + b.w and y >= b.y and y <= b.y + b.h then
+        if b.action == "again" then newGame(humanCount) else state = "menu" end
+        return
+      end
+    end
   elseif not players[turn].bot then
     if state == "roll" then
       roll()
@@ -127,10 +124,11 @@ function love.mousepressed(x: number, y: number, button)
 end
 
 function love.keypressed(key: string)
+  local n = tonumber(key)
   if key == "escape" then love.event.quit()
   elseif key == "r" then state = "menu"
-  elseif state == "menu" and tonumber(key) and tonumber(key) >= 1 and tonumber(key) <= 4 then
-    newGame(tonumber(key))
+  elseif state == "menu" and n and n >= 1 and n <= 4 then
+    newGame(math.floor(n))
   elseif key == "space" and state == "roll" and not players[turn].bot then
     roll()
   end
